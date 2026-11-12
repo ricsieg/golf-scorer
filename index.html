@@ -143,7 +143,7 @@ table.sc .ptsrow td:first-child{background:#f8fff8}
 .comp-tbl td:not(:first-child){text-align:center}
 .hist-row{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-bottom:1px solid #f5f5f5}
 .badge-c{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
-.bg{background:#e8f5ea;color:#1a5c2a}.bm{background:#e8f0fb;color:#1855a5}.bd{background:#fef3db;color:#7a4f00}.bw{background:#fce8f0;color:#8a1a4a}
+.bg{background:#e8f5ea;color:#1a5c2a}.bm{background:#e8f0fb;color:#1855a5}.bd{background:#fef3db;color:#7a4f00}.bw{background:#fce8f0;color:#8a1a4a}.br{background:#e3f3f7;color:#0b5566}
 .note{font-size:11px;color:#aaa;font-style:italic;margin-top:8px;line-height:1.5}
 .alert-info{background:#e8f0fb;color:#1855a5;padding:10px 13px;border-radius:8px;font-size:12px;margin-bottom:12px;line-height:1.5}
 .empty{text-align:center;padding:2.5rem;color:#ccc;font-size:14px}
@@ -179,7 +179,7 @@ table.sc .ptsrow td:first-child{background:#f8fff8}
   <div class="topbar-logo">⛳</div>
   <div>
     <h1>Rob's Golf Mob</h1>
-    <p id="topbar-sub">Melbourne Social Golf · v27</p>
+    <p id="topbar-sub">Melbourne Social Golf · v29</p>
   </div>
   <div id="conn-status" class="offline">Offline</div>
 </div>
@@ -221,6 +221,9 @@ table.sc .ptsrow td:first-child{background:#f8fff8}
       </div>
       <div class="course-btn" id="cb-waterford" onclick="selCourse('waterford')">
         <div class="c-name">Waterford Valley</div><div class="c-sub">9 or 18 holes</div>
+      </div>
+      <div class="course-btn" id="cb-rowville" onclick="selCourse('rowville')" style="grid-column:1/-1">
+        <div class="c-name">Rowville Lakes</div><div class="c-sub">9 or 18 holes</div>
       </div>
     </div>
     <div class="form-row">
@@ -346,6 +349,8 @@ table.sc .ptsrow td:first-child{background:#f8fff8}
           <option value="dorset18">Dorset Golf (18h)</option>
           <option value="waterford9">Waterford Valley (9h)</option>
           <option value="waterford18">Waterford Valley (18h)</option>
+          <option value="rowville9">Rowville Lakes (9h, front)</option>
+          <option value="rowville18">Rowville Lakes (18h)</option>
         </select>
       </div>
     </div>
@@ -553,6 +558,17 @@ const COURSES = {
       {lat:-37.8820,lng:145.1550},{lat:-37.8835,lng:145.1562},{lat:-37.8848,lng:145.1548},
       {lat:-37.8860,lng:145.1535},{lat:-37.8848,lng:145.1520},{lat:-37.8835,lng:145.1508}
     ]
+  },
+  rowville: {
+    name: 'Rowville Lakes',
+    // Men's blue tees. Front 9 par 35 (hole 3 is a par 5, 497 m), back 9 par 34 — course par 69.
+    par: [4,4,5,4,4,3,4,3,4, 3,4,4,3,4,4,4,4,4],
+    // Men's stroke index — front: H1=14,H2=4,H3=6,H4=18,H5=10,H6=16,H7=2,H8=7,H9=11
+    // Men's stroke index — back:  H10=17,H11=1,H12=5,H13=15,H14=13,H15=3,H16=9,H17=12,H18=8
+    si:  [14,4,6,18,10,16,2,7,11, 17,1,5,15,13,3,9,12,8],
+    // Ratings differ front and back: front 34.0 / 117, back 35.0 / 125, full 18 = 69.0 / 121
+    r9:34.0, s9:117, r9b:35.0, s9b:125, r18:69.0, s18:121,
+    greens:[]
   }
 };
 
@@ -1189,7 +1205,8 @@ window.setNV = setNV;
 function getPhp(pl) {
   const c=COURSES[ST.course], is9=ST.holeMode!=='18';
   const pars=ST.holes.map(i=>c.par[i]), totalPar=pars.reduce((a,b)=>a+b,0);
-  const r=is9?c.r9:c.r18, s=is9?c.s9:c.s18;
+  let r=is9?c.r9:c.r18, s=is9?c.s9:c.s18;
+  if(ST.holeMode==='9b' && c.r9b) { r=c.r9b; s=c.s9b; }          // back nine has its own rating/slope
   return Math.round((pl.liveHcp||pl.hcp)*(s/113)*(is9?0.5:1)+(r-totalPar));
 }
 
@@ -1521,7 +1538,7 @@ function renderHist() {
     el.innerHTML='<div class="empty">No rounds saved yet</div>';
     return;
   }
-  const bmap={gardiners:'bg',morack:'bm',dorset:'bd',waterford:'bw'};
+  const bmap={gardiners:'bg',morack:'bm',dorset:'bd',waterford:'bw',rowville:'br'};
   const hmap={'9f':'Front 9','9b':'Back 9','18':'18 holes'};
   el.innerHTML=ST.history.map(r=>{
     const s=[...r.players].sort((a,b)=>r.format==='stableford'?b.sf-a.sf:a.net-b.net),w=s[0];
