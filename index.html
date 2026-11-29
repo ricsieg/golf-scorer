@@ -143,7 +143,7 @@ table.sc .ptsrow td:first-child{background:#f8fff8}
 .comp-tbl td:not(:first-child){text-align:center}
 .hist-row{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-bottom:1px solid #f5f5f5}
 .badge-c{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
-.bg{background:#e8f5ea;color:#1a5c2a}.bm{background:#e8f0fb;color:#1855a5}.bd{background:#fef3db;color:#7a4f00}.bw{background:#fce8f0;color:#8a1a4a}.br{background:#e3f3f7;color:#0b5566}
+.bg{background:#e8f5ea;color:#1a5c2a}.bm{background:#e8f0fb;color:#1855a5}.bd{background:#fef3db;color:#7a4f00}.bw{background:#fce8f0;color:#8a1a4a}.br{background:#e3f3f7;color:#0b5566}.bp{background:#efe9f8;color:#4b2a85}
 .note{font-size:11px;color:#aaa;font-style:italic;margin-top:8px;line-height:1.5}
 .alert-info{background:#e8f0fb;color:#1855a5;padding:10px 13px;border-radius:8px;font-size:12px;margin-bottom:12px;line-height:1.5}
 .empty{text-align:center;padding:2.5rem;color:#ccc;font-size:14px}
@@ -179,7 +179,7 @@ table.sc .ptsrow td:first-child{background:#f8fff8}
   <div class="topbar-logo">⛳</div>
   <div>
     <h1>Rob's Golf Mob</h1>
-    <p id="topbar-sub">Melbourne Social Golf · v29</p>
+    <p id="topbar-sub">Melbourne Social Golf · v32</p>
   </div>
   <div id="conn-status" class="offline">Offline</div>
 </div>
@@ -222,8 +222,11 @@ table.sc .ptsrow td:first-child{background:#f8fff8}
       <div class="course-btn" id="cb-waterford" onclick="selCourse('waterford')">
         <div class="c-name">Waterford Valley</div><div class="c-sub">9 or 18 holes</div>
       </div>
-      <div class="course-btn" id="cb-rowville" onclick="selCourse('rowville')" style="grid-column:1/-1">
+      <div class="course-btn" id="cb-rowville" onclick="selCourse('rowville')">
         <div class="c-name">Rowville Lakes</div><div class="c-sub">9 or 18 holes</div>
+      </div>
+      <div class="course-btn" id="cb-wattle" onclick="selCourse('wattle')">
+        <div class="c-name">Wattle Park</div><div class="c-sub">9 or 18 holes</div>
       </div>
     </div>
     <div class="form-row">
@@ -323,7 +326,7 @@ table.sc .ptsrow td:first-child{background:#f8fff8}
 
 <!-- HANDICAPS -->
 <div class="page" id="page-handicap">
-  <div class="alert-info">Handicap indexes calculated from all recorded rounds using WHS methodology for 9-hole play.</div>
+  <div class="alert-info">Handicap indexes come only from rounds actually played: the past scores plus every round saved in the app, each scored against its own course. The best differentials of the latest 20 are averaged (World Handicap System table); a nine-hole round counts as one score. Playing handicaps are fixed when a round starts.</div>
   <div class="card">
     <div class="ct">Handicap indexes <span id="hcp-live-badge" style="display:none" class="live-badge">UPDATED LIVE</span></div>
     <div id="hcp-cards"></div>
@@ -351,6 +354,8 @@ table.sc .ptsrow td:first-child{background:#f8fff8}
           <option value="waterford18">Waterford Valley (18h)</option>
           <option value="rowville9">Rowville Lakes (9h, front)</option>
           <option value="rowville18">Rowville Lakes (18h)</option>
+          <option value="wattle9">Wattle Park (9h)</option>
+          <option value="wattle18">Wattle Park (18h)</option>
         </select>
       </div>
     </div>
@@ -569,10 +574,23 @@ const COURSES = {
     // Ratings differ front and back: front 34.0 / 117, back 35.0 / 125, full 18 = 69.0 / 121
     r9:34.0, s9:117, r9b:35.0, s9b:125, r18:69.0, s18:121,
     greens:[]
+  },
+  wattle: {
+    name: 'Wattle Park',
+    // Men's white tees: front 9 par 32, back 9 par 32, course par 64. Short course — the second nine
+    // repeats the first nine's holes with different stroke indexes.
+    par: [3,5,3,3,4,4,4,3,3, 3,5,3,3,4,4,4,3,3],
+    // White stroke index — front: 5,11,1,9,15,7,3,13,17  back: 6,12,2,10,16,8,4,14,18
+    si:  [5,11,1,9,15,7,3,13,17, 6,12,2,10,16,8,4,14,18],
+    // Men's white tees, from the course rating card: scratch rating 31.1 (9 holes) / 62.2 (18 holes), slope 96.
+    r9:31.1, s9:96, r18:62.2, s18:96,
+    greens:[]
   }
 };
 
-// ── MOB HISTORICAL SCORES ──────────────────────────────────────────────────────
+// ── PAST ROUNDS supplied at the start ──────────────────────────────────────────
+// Only the scores were supplied, not the course or number of holes, so each one is treated as a
+// 9-hole gross score at Gardiners Run (9 holes is the group's usual round).
 const MOB_HISTORY = {
   'Rob':    [65,55,64,59,59,57,51,54,59,59],
   'Jeff':   [56,60,52,52,54,56],
@@ -583,27 +601,71 @@ const MOB_HISTORY = {
   'Corey':  [52,47,48,46,46,42,53,47,47],
   'Gerard': [51,44,49,45,47,51]
 };
-const MOB_OLD_HCP = {
-  'Rob':6.1,'Jeff':5.6,'Bram':6.3,'Richard':5.7,
-  'Gerry':5.6,'Peter':7.0,'Corey':5.1,'Gerard':4.9
-};
 
-// ── WHS ENGINE ────────────────────────────────────────────────────────────────
-function diff9(g,r,s){return parseFloat(((g-r)*(113/s)*2).toFixed(2))}
-function numBest(n){return n<=4?1:n<=6?2:n<=8?3:n<=10?4:n<=12?5:n<=14?6:n<=16?7:n<=18?8:10}
+// ── HANDICAP ENGINE ─────────────────────────────────────────────────────────────
+// Handicaps come ONLY from rounds actually played: the past scores above plus every round saved in
+// the app. World Handicap System style: each round becomes a differential, and the best of the latest
+// 20 are averaged. A nine-hole round is one score, scaled to an 18-hole equivalent (x2).
+const r1 = v => Math.round(v*10)/10, r2 = v => Math.round(v*100)/100, sum = a => a.reduce((x,y)=>x+y,0);
 function calcPlayHcp(idx,s,r,par){return Math.round(idx*(s/113)*0.5+(r-par))}
-function computeLiveHcp(name, newGross){
-  const c = COURSES[ST.course];
-  const hist = [...(MOB_HISTORY[name]||[])];
-  if(newGross!==null && newGross>0) hist.push(newGross);
-  const r=c.r9, s=c.s9;
-  const diffs = hist.map(g=>diff9(g,r,s));
-  const sorted = [...diffs].sort((a,b)=>a-b);
-  const n = numBest(hist.length);
-  const best = sorted.slice(0,n);
-  const idx = hist.length ? parseFloat((best.reduce((a,b)=>a+b,0)/best.length*0.96).toFixed(1)) : (MOB_OLD_HCP[name]||0);
-  const par9 = c.par.slice(0,9).reduce((a,b)=>a+b,0);
-  return {idx, ph:calcPlayHcp(idx,s,r,par9), diffs, best, n, hist};
+
+function nineInfo(courseKey, mode) {
+  const c = COURSES[courseKey]; if(!c) return null;
+  if(mode==='18') return { r:c.r18, s:c.s18, par:sum(c.par), holes:18 };
+  if(mode==='9b') return { r:c.r9b||c.r9, s:c.s9b||c.s9, par:sum(c.par.slice(9)), holes:9 };
+  return { r:c.r9, s:c.s9, par:sum(c.par.slice(0,9)), holes:9 };
+}
+function roundDiff(gross, courseKey, mode) {
+  const i = nineInfo(courseKey, mode); if(!i) return null;
+  const d = (gross - i.r) * 113 / i.s;
+  return r2(mode==='18' ? d : d*2);
+}
+function whsIndex(rounds) {                       // rounds: [{diff}] oldest -> newest
+  const win = rounds.slice(-20), n = win.length;
+  if(!n) return null;
+  let use = 8, adj = 0;
+  if(n<=2){use=1;} else if(n===3){use=1;adj=-2;} else if(n===4){use=1;adj=-1;} else if(n===5){use=1;}
+  else if(n===6){use=2;adj=-1;} else if(n<=8){use=2;} else if(n<=11){use=3;} else if(n<=14){use=4;}
+  else if(n<=16){use=5;} else if(n<=18){use=6;} else if(n===19){use=7;}
+  const order = win.map((r,i)=>({i, d:r.diff})).sort((a,b)=>a.d-b.d || b.i-a.i).slice(0,use);
+  const usedIdx = new Set(order.map(o=>o.i));
+  const idx = Math.min(54, r1(sum(order.map(o=>o.d))/use + adj));
+  return { idx, n, use, adj, provisional:n<3, win, usedIdx };
+}
+function savedRoundsFor(name) {
+  const hist = [...ST.history].sort((a,b)=>(a.date||'').localeCompare(b.date||'') || ((a.id||0)-(b.id||0)));
+  const out = [];
+  hist.forEach(r => {
+    if(r.excluded) return;
+    const p = (r.players||[]).find(x => x.name === name);
+    if(!p || !(p.gross > 0)) return;
+    const info = nineInfo(r.course, r.holeMode); if(!info) return;
+    // only complete rounds count — a half-entered card would make the handicap too good
+    const complete = (p.holes !== undefined) ? p.holes === info.holes : p.gross >= info.holes*2.5;
+    if(!complete) return;
+    out.push({ src:'saved', date:r.date, course:r.course, mode:r.holeMode, gross:p.gross, diff:roundDiff(p.gross, r.course, r.holeMode) });
+  });
+  return out;
+}
+let HCP = {};
+function recomputeHandicaps() {
+  const names = new Set(Object.keys(MOB_HISTORY));
+  ST.history.forEach(r => (r.players||[]).forEach(p => names.add(p.name)));
+  ST.players.forEach(p => names.add(p.name));
+  HCP = {};
+  names.forEach(n => {
+    const rounds = [
+      ...(MOB_HISTORY[n]||[]).map(g => ({ src:'past', date:'', course:'gardiners', mode:'9f', gross:g, diff:roundDiff(g,'gardiners','9f') })),
+      ...savedRoundsFor(n)
+    ];
+    const res = whsIndex(rounds);
+    HCP[n] = res ? { ...res, rounds } : { idx:null, n:0, use:0, adj:0, provisional:true, win:[], usedIdx:new Set(), rounds };
+  });
+}
+// Put each player's calculated index on the roster. Never during a live round: playing handicaps are frozen at the start.
+function refreshRoster() {
+  if(ST.roundId && !ST.saved) return;
+  ST.players.forEach(p => { const h = HCP[p.name]; p.rounds = h ? h.n : 0; p.liveHcp = (h && h.idx != null) ? h.idx : (p.hcp||0); });
 }
 
 // ── STATE ─────────────────────────────────────────────────────────────────────
@@ -1022,10 +1084,8 @@ async function openRound(id) {
 // ── INIT ──────────────────────────────────────────────────────────────────────
 function init() {
   document.getElementById('round-date').value = new Date().toISOString().split('T')[0];
-  Object.keys(MOB_HISTORY).forEach(name => {
-    const h = computeLiveHcp(name, null);
-    ST.players.push({name, hcp:MOB_OLD_HCP[name]||0, liveHcp:h.idx});
-  });
+  Object.keys(MOB_HISTORY).forEach(name => ST.players.push({name, hcp:0, liveHcp:0}));
+  recomputeHandicaps(); refreshRoster();
   renderPlayers(); renderHcp();
   loadHistory();
 
@@ -1100,8 +1160,8 @@ function addPlayer() {
   const name = document.getElementById('new-name').value.trim();
   const hcp  = parseFloat(document.getElementById('new-hcp').value)||0;
   if(!name) return;
-  const h = computeLiveHcp(name, null);
-  ST.players.push({name, hcp, liveHcp:h.idx||hcp});
+  ST.players.push({name, hcp, liveHcp:hcp});
+  recomputeHandicaps(); refreshRoster();
   ST.scores[name]=[];
   document.getElementById('new-name').value='';
   document.getElementById('new-hcp').value='';
@@ -1133,9 +1193,9 @@ function renderPlayers() {
         <button class="move-btn" onclick="movePlayer(${i},1)"  ${i===n-1?'disabled':''}>▼</button>
       </div>
       <div class="p-avatar">${p.name.substring(0,2).toUpperCase()}</div>
-      <div class="p-name">${p.name}</div>
-      <div class="p-hcp">HCP&nbsp;${p.hcp}</div>
-      <span class="p-hcp-live">Calc:&nbsp;${p.liveHcp}</span>
+      <div class="p-name">${escA(p.name)}</div>
+      <div class="p-hcp">${p.rounds ? p.rounds+' round'+(p.rounds>1?'s':'') : (p.hcp ? 'entered' : 'no rounds yet')}</div>
+      <span class="p-hcp-live">Index&nbsp;${p.liveHcp}</span>
       <button class="p-remove" onclick="removePlayer(${i})">×</button>
     </div>`).join('')||'<div style="font-size:13px;color:#ccc;padding:6px 0">No players yet</div>';
 }
@@ -1355,31 +1415,28 @@ function updTotals() {
   });
 }
 
+function currentRoundGross(pl) {
+  const sc = ST.scores[pl.name] || [], mt = ST.totals[pl.name];
+  if(sc.length && sc.every(s => s!==''&&s!==null&&!isNaN(s))) return sum(sc.map(Number));
+  if(mt!==''&&mt!==null&&mt!==undefined&&!isNaN(mt)) return parseInt(mt);
+  return null;
+}
 function updLiveHcp() {
   const strip=document.getElementById('live-hcp-strip');
   let anyUp=false;
   const rows=ST.players.map(pl=>{
-    const sc=ST.scores[pl.name], mt=ST.totals[pl.name];
-    let ng=null;
-    if(ST.holeMode!=='18'){
-      if(sc.every(s=>s!==''&&s!==null&&!isNaN(s))) ng=sc.reduce((a,b)=>a+parseInt(b),0);
-      else if(mt!==''&&mt!==null) ng=parseInt(mt);
-    } else {
-      const f=sc.slice(0,9);
-      if(f.every(s=>s!==''&&s!==null&&!isNaN(s))) ng=f.reduce((a,b)=>a+parseInt(b),0);
-      else if(mt!==''&&mt!==null) ng=parseInt(mt);
+    const g=currentRoundGross(pl), h=HCP[pl.name], was=pl.liveHcp||0;
+    let now=was, ds='—', cls='pe';
+    if(g!==null && !ST.saved) {
+      const diffs=(h?h.rounds:[]).map(r=>({diff:r.diff})).concat([{diff:roundDiff(g,ST.course,ST.holeMode)}]);
+      now=whsIndex(diffs).idx; anyUp=true;
+      const d=r1(now-was); ds=d===0?'no change':d>0?'▲ +'+d:'▼ '+d; cls=d<0?'pu':d>0?'po':'pe';
     }
-    const hh=computeLiveHcp(pl.name,ng);
-    const old=pl.liveHcp||pl.hcp;
-    if(ng!==null) anyUp=true;
-    const d=parseFloat((hh.idx-old).toFixed(1));
-    const ds=d===0?'—':d>0?'▲ +'+d:'▼ '+d;
-    const cls=d<0?'pu':d>0?'po':'pe';
     return `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f5f5f5">
-      <div style="width:64px;font-weight:700;font-size:13px">${pl.name}</div>
-      <div style="flex:1;font-size:12px;color:#aaa">was ${old.toFixed(1)}</div>
-      <div style="font-size:16px;font-weight:700;color:#1a5c2a">${hh.idx}</div>
-      <span class="pill ${cls}" style="font-size:10px">${ng!==null?ds:'—'}</span>
+      <div style="width:64px;font-weight:700;font-size:13px">${escA(pl.name)}</div>
+      <div style="flex:1;font-size:12px;color:#aaa">index ${was.toFixed(1)}</div>
+      <div style="font-size:16px;font-weight:700;color:#1a5c2a">${g!==null&&!ST.saved?now.toFixed(1):'—'}</div>
+      <span class="pill ${cls}" style="font-size:10px">${ds}</span>
     </div>`;
   });
   strip.style.display='block';
@@ -1473,11 +1530,9 @@ async function saveHistory() {
           sf+=Math.max(0,c.par[hI]-(parseInt(s)-str)+2);
         });
       } else if(mt!==''&&mt!==null){gross=parseInt(mt);net=gross-ph;}
-      if(gross>0){
-        if(!MOB_HISTORY[pl.name])MOB_HISTORY[pl.name]=[];
-        MOB_HISTORY[pl.name].push(ST.holeMode==='18'?Math.round(gross/2):gross);
-      }
-      return{name:pl.name,hcp:pl.hcp,liveHcp:pl.liveHcp,ph,gross,net,sf};
+      const scored = ST.scores[pl.name].filter(v=>v!==''&&v!==null&&!isNaN(v)).length;
+      const holes = anyH ? scored : (gross>0 ? ST.holes.length : 0);      // holes actually scored (a typed total counts as a full round)
+      return{name:pl.name,hcp:pl.hcp,liveHcp:pl.liveHcp,ph,gross,net,sf,holes};
     })
   };
 
@@ -1498,8 +1553,11 @@ async function saveHistory() {
   }
 
   // Also keep local copy as backup
+  entry._key = hkey;
+  ST.history = ST.history.filter(h => h._key !== hkey);       // re-saving the same round replaces it
   ST.history.unshift(entry);
   localStorage.setItem('rgm_h3', JSON.stringify(ST.history.slice(0,50)));
+  recomputeHandicaps(); refreshRoster(); renderPlayers();
 
   ST.saved=true; updateSaveButton();
   if(ST.roundId) {
@@ -1517,7 +1575,7 @@ async function loadHistory() {
     if(snap.val()) {
       const data = snap.val();
       // Convert Firebase object to sorted array
-      ST.history = Object.values(data).sort((a,b)=>b.id-a.id);
+      ST.history = Object.entries(data).map(([k,v]) => ({...v, _key:k})).sort((a,b)=>b.id-a.id);
       // Update local backup
       localStorage.setItem('rgm_h3', JSON.stringify(ST.history.slice(0,50)));
     } else {
@@ -1529,6 +1587,7 @@ async function loadHistory() {
     ST.history = JSON.parse(localStorage.getItem('rgm_h3')||'[]');
     console.warn('Using local history (offline):', e);
   }
+  recomputeHandicaps(); refreshRoster(); renderPlayers(); renderHcp();
   renderHist();
 }
 
@@ -1538,7 +1597,7 @@ function renderHist() {
     el.innerHTML='<div class="empty">No rounds saved yet</div>';
     return;
   }
-  const bmap={gardiners:'bg',morack:'bm',dorset:'bd',waterford:'bw',rowville:'br'};
+  const bmap={gardiners:'bg',morack:'bm',dorset:'bd',waterford:'bw',rowville:'br',wattle:'bp'};
   const hmap={'9f':'Front 9','9b':'Back 9','18':'18 holes'};
   el.innerHTML=ST.history.map(r=>{
     const s=[...r.players].sort((a,b)=>r.format==='stableford'?b.sf-a.sf:a.net-b.net),w=s[0];
@@ -1547,10 +1606,20 @@ function renderHist() {
       <span style="font-size:11px;color:#aaa;margin-left:6px">${hmap[r.holeMode]||''}</span>
       <div style="font-size:11px;color:#aaa;margin-top:3px">${r.date} · ${r.players.length} players</div>
       <div style="font-size:13px;font-weight:600;margin-top:3px">🏆 ${w?.name||'—'} — ${r.format==='stableford'?w?.sf+'pts':'net '+w?.net}</div>
-      <div style="font-size:11px;color:#aaa;margin-top:3px">${r.players.map(p=>`${p.name} ${p.gross}`).join(' · ')}</div>
-    </div></div>`;
+      <div style="font-size:11px;color:#aaa;margin-top:3px">${r.players.filter(p=>p.gross>0).map(p=>`${escA(p.name)} ${p.gross}`).join(' · ')}</div>
+    </div><button class="btn btn-outline btn-sm" style="align-self:center;color:#a32d2d" onclick="removeRound('${r._key||r.id}')">Remove</button></div>`;
   }).join('');
 }
+
+async function removeRound(key) {
+  const r = ST.history.find(h => String(h._key||h.id) === String(key)); if(!r) return;
+  if(!confirm(`Remove the ${r.courseName} round on ${r.date}?\n\nIts scores stop counting towards handicaps. This cannot be undone.`)) return;
+  try { await set(ref(db, `history/${key}`), null); } catch(e) { console.warn('Cloud remove failed:', e); }
+  ST.history = ST.history.filter(h => String(h._key||h.id) !== String(key));
+  localStorage.setItem('rgm_h3', JSON.stringify(ST.history.slice(0,50)));
+  recomputeHandicaps(); refreshRoster(); renderPlayers(); renderHcp(); renderHist();
+}
+window.removeRound = removeRound;
 
 async function clearHistory() {
   if(!confirm('Clear ALL saved rounds from cloud and device? This cannot be undone.')) return;
@@ -1559,72 +1628,56 @@ async function clearHistory() {
   } catch(e) { console.warn('Cloud clear failed:', e); }
   ST.history=[];
   localStorage.setItem('rgm_h3','[]');
+  recomputeHandicaps(); refreshRoster(); renderPlayers(); renderHcp();
   renderHist();
 }
 window.clearHistory = clearHistory;
 
 // ── HANDICAPS ─────────────────────────────────────────────────────────────────
 function renderHcp() {
-  const c=COURSES[ST.course], r9=c.r9, s9=c.s9, par9=c.par.slice(0,9).reduce((a,b)=>a+b,0);
-  const names=[...new Set([...Object.keys(MOB_HISTORY),...ST.players.map(p=>p.name)])];
-  const players=names.map(name=>{
-    const hist=MOB_HISTORY[name]||[];
-    const diffs=hist.map(g=>diff9(g,r9,s9));
-    const sorted=[...diffs].sort((a,b)=>a-b);
-    const n=numBest(hist.length), best=sorted.slice(0,n);
-    const idx=hist.length?parseFloat((best.reduce((a,b)=>a+b,0)/best.length*0.96).toFixed(1)):(MOB_OLD_HCP[name]||0);
-    const ph=calcPlayHcp(idx,s9,r9,par9), old=MOB_OLD_HCP[name]||idx;
-    const chg=parseFloat((idx-old).toFixed(1));
-    const avg=hist.length?parseFloat((hist.reduce((a,b)=>a+b,0)/hist.length).toFixed(1)):0;
-    return{name,idx,ph,old,chg,diffs,best,n,hist,avg,bestScore:hist.length?Math.min(...hist):0,target:par9+ph};
-  }).sort((a,b)=>a.idx-b.idx);
+  const c = COURSES[ST.course], par9 = sum(c.par.slice(0,9)), par18 = sum(c.par);
+  const players = Object.keys(HCP).map(name => {
+    const h = HCP[name], gr = h.rounds.map(r => r.gross), idx = h.idx;
+    return { name, h, idx,
+      ph9:  idx==null ? null : calcPlayHcp(idx, c.s9, c.r9, par9),
+      ph18: idx==null ? null : Math.round(idx*(c.s18/113) + (c.r18 - par18)),
+      best: gr.length ? Math.min(...gr) : null, avg: gr.length ? r1(sum(gr)/gr.length) : null };
+  }).sort((a,b) => ((a.idx==null)-(b.idx==null)) || (a.idx-b.idx));
 
-  document.getElementById('hcp-cards').innerHTML=players.map(p=>{
-    const cc=p.chg<0?'ci':p.chg>0?'cw':'cs';
-    const ct=p.chg===0?'No change':p.chg>0?'▲ +'+p.chg.toFixed(1)+' higher':'▼ '+Math.abs(p.chg).toFixed(1)+' lower (better)';
-    const pills=p.diffs.map((d,i)=>{
-      const uc=p.best.filter(x=>x===d).length, tc=p.diffs.slice(0,i+1).filter(x=>x===d).length;
-      return `<span class="dp ${tc<=uc?'dp-used':'dp-unused'}" title="Round ${i+1}: ${p.hist[i]}">${d>0?'+':''}${d.toFixed(1)}</span>`;
-    }).join('');
-    return `<div class="hcp-card${p.chg<0?' improved':''}">
+  document.getElementById('hcp-cards').innerHTML = players.map(p => {
+    const h = p.h;
+    const pills = h.win.map((r,i) => `<span class="dp ${h.usedIdx.has(i)?'dp-used':'dp-unused'}" title="${escA((r.src==='past'?'Past round':r.date)+' · '+(COURSES[r.course]?.name||r.course)+' · '+r.gross)}">${r.diff>0?'+':''}${r.diff.toFixed(1)}</span>`).join('');
+    const sub = h.n ? `${h.n} round${h.n>1?'s':''} counted · best ${h.use} used${h.adj?` (${h.adj>0?'+':''}${h.adj} adj)`:''}` : 'No rounds yet';
+    return `<div class="hcp-card">
       <div class="hcp-top">
-        <div class="hcp-avatar">${p.name.substring(0,2).toUpperCase()}</div>
-        <div style="flex:1"><div style="font-size:14px;font-weight:700">${p.name}</div>
-        <div style="font-size:11px;color:#aaa;margin-top:1px">${p.hist.length} rounds · best ${p.n} diff${p.n>1?'s':''}</div></div>
-        <div style="text-align:right"><div class="hcp-val">${p.idx}</div><div class="hcp-lbl">HCP index</div></div>
+        <div class="hcp-avatar">${escA(p.name.substring(0,2).toUpperCase())}</div>
+        <div style="flex:1"><div style="font-size:14px;font-weight:700">${escA(p.name)}</div>
+        <div style="font-size:11px;color:#aaa;margin-top:1px">${sub}${h.provisional&&h.n?' · <span style="color:#e67e22;font-weight:600">provisional</span>':''}</div></div>
+        <div style="text-align:right"><div class="hcp-val">${p.idx==null?'—':p.idx.toFixed(1)}</div><div class="hcp-lbl">HCP index</div></div>
       </div>
       <div class="mini-grid">
-        <div class="mini-stat"><div class="ms-val">${p.ph}</div><div class="ms-lbl">Play HCP</div></div>
-        <div class="mini-stat"><div class="ms-val">${p.target}</div><div class="ms-lbl">Target</div></div>
-        <div class="mini-stat"><div class="ms-val">${p.bestScore||'—'}</div><div class="ms-lbl">Best</div></div>
-        <div class="mini-stat"><div class="ms-val">${p.avg||'—'}</div><div class="ms-lbl">Avg</div></div>
+        <div class="mini-stat"><div class="ms-val">${p.ph9==null?'—':p.ph9}</div><div class="ms-lbl">Play HCP 9h</div></div>
+        <div class="mini-stat"><div class="ms-val">${p.ph18==null?'—':p.ph18}</div><div class="ms-lbl">Play HCP 18h</div></div>
+        <div class="mini-stat"><div class="ms-val">${p.best==null?'—':p.best}</div><div class="ms-lbl">Best</div></div>
+        <div class="mini-stat"><div class="ms-val">${p.avg==null?'—':p.avg}</div><div class="ms-lbl">Average</div></div>
       </div>
-      <div style="font-size:10px;color:#ccc;margin-bottom:5px">Differentials — green = used:</div>
+      <div style="font-size:10px;color:#ccc;margin-bottom:5px">Latest ${h.win.length||0} round differentials — green = counted in the index:</div>
       <div class="diffs">${pills||'—'}</div>
-      <div style="margin-top:10px;display:flex;align-items:center;gap:8px">
-        <span class="chg-badge ${cc}">${ct}</span>
-        <span style="font-size:11px;color:#ccc">seed ${p.old.toFixed(1)}</span>
-      </div>
     </div>`;
   }).join('');
 
-  const imp=players.filter(p=>p.chg<0).length, wrs=players.filter(p=>p.chg>0).length;
-  const ao=parseFloat((players.reduce((a,p)=>a+p.old,0)/players.length).toFixed(1));
-  const an=parseFloat((players.reduce((a,p)=>a+p.idx,0)/players.length).toFixed(1));
-  document.getElementById('hcp-summary').innerHTML=`
-    <div class="sg"><div class="sg-val" style="color:#1a5c2a">${imp}</div><div class="sg-lbl">Improved</div></div>
-    <div class="sg"><div class="sg-val" style="color:#a32d2d">${wrs}</div><div class="sg-lbl">Higher</div></div>
-    <div class="sg"><div class="sg-val">${ao}</div><div class="sg-lbl">Avg seed</div></div>
-    <div class="sg"><div class="sg-val">${an}</div><div class="sg-lbl">Avg calc</div></div>`;
-  document.getElementById('hcp-comp').innerHTML=`
-    <thead><tr><th>Player</th><th>Seed</th><th>Calc</th><th>Change</th><th>Play HCP</th><th>Target</th><th>Rounds</th></tr></thead>
-    <tbody>${players.map(p=>{
-      const cc=p.chg<0?'pu':p.chg>0?'po':'pe', ct=p.chg===0?'—':p.chg>0?'+'+p.chg.toFixed(1):p.chg.toFixed(1);
-      return `<tr><td style="font-weight:700">${p.name}</td><td>${p.old.toFixed(1)}</td>
-        <td style="font-weight:700;color:#1a5c2a">${p.idx}</td>
-        <td><span class="pill ${cc}">${ct}</span></td>
-        <td>${p.ph}</td><td>${p.target}</td><td style="color:#aaa">${p.hist.length}</td></tr>`;
-    }).join('')}</tbody>`;
+  const rated = players.filter(p => p.idx != null);
+  const avgIdx = rated.length ? r1(sum(rated.map(p=>p.idx))/rated.length) : null;
+  document.getElementById('hcp-summary').innerHTML = `
+    <div class="sg"><div class="sg-val">${rated.length}</div><div class="sg-lbl">Players with an index</div></div>
+    <div class="sg"><div class="sg-val">${avgIdx==null?'—':avgIdx.toFixed(1)}</div><div class="sg-lbl">Average index</div></div>
+    <div class="sg"><div class="sg-val">${rated.length?Math.min(...rated.map(p=>p.idx)).toFixed(1):'—'}</div><div class="sg-lbl">Lowest</div></div>
+    <div class="sg"><div class="sg-val">${rated.length?Math.max(...rated.map(p=>p.idx)).toFixed(1):'—'}</div><div class="sg-lbl">Highest</div></div>`;
+  document.getElementById('hcp-comp').innerHTML = `
+    <thead><tr><th>Player</th><th>Index</th><th>Rounds</th><th>Play 9h</th><th>Play 18h</th></tr></thead>
+    <tbody>${players.map(p => `<tr><td style="font-weight:700">${escA(p.name)}</td>
+      <td style="font-weight:700;color:#1a5c2a">${p.idx==null?'—':p.idx.toFixed(1)}</td><td style="color:#aaa">${p.h.n}</td>
+      <td>${p.ph9==null?'—':p.ph9}</td><td>${p.ph18==null?'—':p.ph18}</td></tr>`).join('')}</tbody>`;
 }
 
 // ── CALCULATOR ────────────────────────────────────────────────────────────────
